@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://outelier.github.io/documentation/sitemap.xml

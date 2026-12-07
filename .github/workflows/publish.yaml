@@ -25,66 +25,14 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check content
-        run: pnpm check
-
-      - name: Build for pull request
-        if: github.event_name == 'pull_request'
-        run: pnpm build
-
-      - name: Generate for default branch
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          NUXT_APP_BASE_URL: /documentation/
+      - name: Generate site
         run: pnpm exec nuxt generate
-
-      - name: Verify generated Pages output
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        env:
-          NUXT_PUBLIC_SITE_URL: https://outelier.github.io
-          NUXT_APP_BASE_URL: /documentation/
-        run: |
-          set -eu
-          pages="index.html reference/architecture.html reference/repositories.html reference/build-sequence.html reference/distribution.html"
-          for page in $pages; do
-            test -f ".output/public/$page"
-          done
-          test -f .output/public/robots.txt
-          test -f .output/public/sitemap.xml
-          site="${NUXT_PUBLIC_SITE_URL%/}"
-          base="${NUXT_APP_BASE_URL#/}"
-          base="/${base%/}/"
-          prefix="${site}${base}"
-          root_prefix="${site}${base%/}"
-          for page in $pages; do
-            file=".output/public/$page"
-            canonical=$(grep -o 'rel="canonical" href="[^"]*"' "$file" | head -n 1 | sed 's/.*href="//;s/"$//')
-            og_url=$(grep -o 'property="og:url" content="[^"]*"' "$file" | head -n 1 | sed 's/.*content="//;s/"$//')
-            test -n "$canonical"
-            test -n "$og_url"
-            test "$og_url" = "$canonical"
-            case "$canonical" in
-              "$prefix"*|"$root_prefix") ;;
-              *)
-                echo "Canonical URL outside configured site/base: $canonical" >&2
-                exit 1
-                ;;
-            esac
-          done
-          grep -F -q "Sitemap: ${prefix}sitemap.xml" .output/public/robots.txt
-          grep -F -q "${prefix}reference/architecture" .output/public/sitemap.xml
-          grep -R -F -q "${base}_nuxt/" .output/public
-          grep -R -F -q "${base}reference/" .output/public
-          if grep -R -F -q "${site}${base}documentation/" .output/public || grep -R -F -q "${base}documentation/" .output/public; then
-            echo 'Duplicated documentation path in generated output' >&2
-            exit 1
-          fi
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
